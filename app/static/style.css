@@ -87,6 +87,8 @@ a { color: var(--accent); }
 .layout.wide #ai-panel { display: none; }
 .layout.focus { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .layout.focus #sidebar, .layout.focus #ai-panel { display: none; }
+/* Sans les panneaux masqués, #main tomberait dans la 1re colonne (0 px, ou 240 px en .no-ai) : écran vide. */
+.layout.focus #main { grid-column: 1 / -1; }
 
 #sidebar, #ai-panel {
   background: var(--panel);
