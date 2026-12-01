@@ -137,6 +137,7 @@ async function streamNDJSON(path, body, onEvent, signal) {
     line = line.trim();
     if (!line) return;
     const ev = JSON.parse(line);
+    if (ev.type === 'ping') return; // signal de vie du serveur pendant que le modèle se charge
     if (ev.type === 'error') throw new Error(ev.message);
     onEvent(ev);
   };

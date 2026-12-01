@@ -139,11 +139,26 @@ def _listing(doc: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+HEARTBEAT_S = 10  # Cloudflare (et les pare-feu) coupent une réponse restée ~100 s sans un octet
+
+
 def _ndjson(events: AsyncIterator[dict[str, Any]]) -> StreamingResponse:
     async def body() -> AsyncIterator[str]:
+        # Pendant qu'Ollama charge le modèle (~50 s à froid) puis lit un long cours, aucun événement ne sort :
+        # une ligne {"type": "ping"} toutes les HEARTBEAT_S secondes garde la connexion vivante.
+        it = aiter(events)
+        nxt = asyncio.ensure_future(anext(it, None))
         try:
-            async for ev in events:
+            while True:
+                done, _ = await asyncio.wait({nxt}, timeout=HEARTBEAT_S)
+                if not done:
+                    yield '{"type": "ping"}\n'
+                    continue
+                ev = nxt.result()
+                if ev is None:
+                    return
                 yield json.dumps(ev, ensure_ascii=False) + "\n"
+                nxt = asyncio.ensure_future(anext(it, None))
         except llm.OllamaError as exc:
             yield json.dumps({"type": "error", "message": str(exc)}, ensure_ascii=False) + "\n"
         except ValueError as exc:
@@ -151,6 +166,8 @@ def _ndjson(events: AsyncIterator[dict[str, Any]]) -> StreamingResponse:
         except Exception as exc:  # pragma: no cover - filet de sécurité
             log.exception("Erreur pendant le streaming")
             yield json.dumps({"type": "error", "message": f"Erreur inattendue : {exc}"}, ensure_ascii=False) + "\n"
+        finally:
+            nxt.cancel()  # navigateur parti : on arrête aussi la génération en cours chez Ollama
 
     return StreamingResponse(body(), media_type="application/x-ndjson", headers={"Cache-Control": "no-cache"})
 
