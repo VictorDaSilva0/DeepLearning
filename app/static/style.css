@@ -76,7 +76,10 @@ a { color: var(--accent); }
   display: grid;
   grid-template-columns: 256px minmax(0, 1fr) 364px;
   height: 100vh;
-  overflow: hidden;
+  /* relative + clip : un élément en position absolue au fond d'un panneau (ex. le MathML caché de KaTeX dans une
+     réponse de l'IA) se repère sur l'appli au lieu de la page, et ne peut plus l'agrandir ni la faire défiler. */
+  position: relative;
+  overflow: clip;
 }
 .layout.no-ai { grid-template-columns: 256px minmax(0, 1fr) 0; }
 .layout.no-ai #ai-panel { display: none; }
